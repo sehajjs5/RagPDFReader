@@ -23,9 +23,7 @@ from sentence_transformers import SentenceTransformer
 import google as genai
 from google.genai import Client
 
-# ---------------------------------------------------------------------------
-# 1. LOAD: pull raw text out of the PDF, page by page
-# ---------------------------------------------------------------------------
+
 def extract_text_from_pdf(pdf_path: str) -> str:
     reader = PdfReader(pdf_path)
     pages = []
@@ -35,18 +33,6 @@ def extract_text_from_pdf(pdf_path: str) -> str:
     return "\n".join(pages)
 
 
-# ---------------------------------------------------------------------------
-# 2. CHUNK: split the text into overlapping windows of ~chunk_size words.
-#
-# Why chunk at all? Two reasons:
-#   - Embedding models and LLM context windows have limits.
-#   - Retrieval is more precise over small, focused pieces of text than over
-#     one giant blob — you want to fetch "the paragraph about X", not the
-#     whole document.
-#
-# Why overlap? So a sentence that gets cut in half at a chunk boundary still
-# appears whole in the neighboring chunk.
-# ---------------------------------------------------------------------------
 def chunk_text(text: str, chunk_size: int = 200, overlap: int = 50) -> list[str]:
     words = text.split()
     chunks = []
@@ -56,28 +42,14 @@ def chunk_text(text: str, chunk_size: int = 200, overlap: int = 50) -> list[str]
         chunk = " ".join(words[start:end])
         if chunk.strip():
             chunks.append(chunk)
-        start += chunk_size - overlap  # step forward, but re-include the overlap
+        start += chunk_size - overlap 
     return chunks
 
 
-# ---------------------------------------------------------------------------
-# 3. EMBED: convert each text chunk into a fixed-length vector such that
-# semantically similar text -> vectors that point in a similar direction.
-#
-# This runs locally (no API key, no cost) using a small open-source model.
-# ---------------------------------------------------------------------------
 def embed_chunks(chunks: list[str], model: SentenceTransformer) -> np.ndarray:
     return model.encode(chunks, normalize_embeddings=True)  # unit vectors -> cosine sim = dot product
 
 
-# ---------------------------------------------------------------------------
-# 4 & 5. STORE + RETRIEVE: the simplest possible vector database.
-#
-# A "real" vector DB (FAISS, Pinecone, Chroma...) does the exact same math,
-# just faster and at larger scale using smarter indexing structures. For a
-# single PDF, a few hundred chunks fit comfortably in memory, so a plain
-# numpy array + cosine similarity is the whole "index".
-# ---------------------------------------------------------------------------
 class VectorStore:
     def __init__(self, chunks: list[str], embeddings: np.ndarray):
         self.chunks = chunks
@@ -90,12 +62,6 @@ class VectorStore:
         return [self.chunks[i] for i in top_indices]
 
 
-# ---------------------------------------------------------------------------
-# 6. GENERATE: give the LLM ONLY the retrieved chunks as context, plus the
-# question. This is the "augmented" part of retrieval-augmented generation —
-# we're grounding the answer in the actual PDF instead of the model's
-# training data / memory.
-# ---------------------------------------------------------------------------
 def generate_answer(client, question: str, context_chunks: list[str]) -> str:
     context = "\n\n---\n\n".join(context_chunks)
 
@@ -113,10 +79,6 @@ Question: {question}"""
     )
     return response.text
 
-
-# ---------------------------------------------------------------------------
-# Wiring it all together
-# ---------------------------------------------------------------------------
 class PDFRagAgent:
     def __init__(self, pdf_path: str, chunk_size: int = 200, overlap: int = 50, top_k: int = 3):
         self.top_k = top_k
