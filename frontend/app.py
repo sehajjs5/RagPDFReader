@@ -2,7 +2,7 @@ import streamlit as st
 import requests
 
 # Backend URL
-BACKEND_URL = "http://127.0.0.1:8000"
+BACKEND_URL = "https://ragpdfreader-2.onrender.com"
 
 st.set_page_config(
     page_title="PDF RAG Chatbot",
