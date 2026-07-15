@@ -3,6 +3,4 @@ uvicorn
 python-multipart
 numpy
 pypdf
-sentence-transformers
 google-genai
-torch
